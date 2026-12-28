@@ -31,7 +31,10 @@
 // Test if multicast-group is valid and relevant
 static inline bool igmp_is_valid_group(in_addr_t group)
 {
-	return IN_MULTICAST(be32_to_cpu(group));
+	uint32_t addr = be32_to_cpu(group);
+
+	// 224.0.0.0/24 is link-local and never proxied
+	return IN_MULTICAST(addr) && (addr & 0xffffff00) != 0xe0000000;
 }
 
 // Handle an IGMP-record from an IGMP-packet (called by igmp_receive)

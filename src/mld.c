@@ -45,7 +45,8 @@ struct mld_query {
 // Test whether group address is valid and interesting
 static inline bool mld_is_valid_group(const struct in6_addr *addr)
 {
-	return IN6_IS_ADDR_MULTICAST(addr);
+	// Link-local and narrower scopes are never proxied
+	return IN6_IS_ADDR_MULTICAST(addr) && (addr->s6_addr[1] & 0xf) > 2;
 }
 
 // Handle Multicast Address Record from MLD-Packets (called by mld_receive)

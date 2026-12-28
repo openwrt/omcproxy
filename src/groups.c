@@ -56,6 +56,9 @@ static void querier_remove_group(struct groups *groups, struct group *group, omg
 
 	avl_delete(&groups->groups, &group->node);
 	free(group);
+
+	if (groups->groups.count < groups->group_limit)
+		groups->group_limit_reached = false;
 }
 
 // Expire a group and / or its associated sources depending on the current time
@@ -182,6 +185,7 @@ void groups_init(struct groups *groups)
 {
 	avl_init(&groups->groups, compare_groups, false, NULL);
 	groups->timer.cb = expire_groups;
+	groups->group_limit_reached = false;
 	groups->last_listener_query_interval = 1 * OMGP_TIME_PER_SECOND;
 
 	groups_update_config(groups, false, OMGP_TIME_PER_SECOND * 10,
@@ -205,7 +209,13 @@ static struct group* groups_get_group(struct groups *groups,
 		const struct in6_addr *addr, bool *created)
 {
 	struct group *group = avl_find_element(&groups->groups, addr, group, node);
-	if (!group && created && (group = calloc(1, sizeof(*group)))) {
+	if (!group && created && groups->groups.count >= groups->group_limit) {
+		if (!groups->group_limit_reached)
+			L_WARN("querier: group limit of %zu reached, ignoring new groups",
+					groups->group_limit);
+		groups->group_limit_reached = true;
+		*created = false;
+	} else if (!group && created && (group = calloc(1, sizeof(*group)))) {
 		group->addr = *addr;
 		group->node.key = &group->addr;
 		avl_insert(&groups->groups, &group->node);
@@ -301,7 +311,8 @@ void groups_update_state(struct groups *groups,
 
 	struct group *group = groups_get_group(groups, groupaddr, &created);
 	if (!group) {
-		L_ERR("querier_state: failed to allocate group for %s", addrbuf);
+		if (groups->groups.count < groups->group_limit)
+			L_ERR("querier_state: failed to allocate group for %s", addrbuf);
 		return;
 	}
 
