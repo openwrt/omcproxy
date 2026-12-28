@@ -62,6 +62,7 @@ struct groups {
 	struct uloop_timeout timer;
 	size_t source_limit;
 	size_t group_limit;
+	bool group_limit_reached;
 	void (*cb_query)(struct groups *g, const struct in6_addr *addr,
 			const struct list_head *sources, bool suppress);
 	void (*cb_update)(struct groups *g, struct group *group, omgp_time_t now);
